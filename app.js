@@ -180,6 +180,7 @@ function showHome() {
   stage.resetView();
   setMetrics(null);
 }
+const glue = (title, chip) => { if (!chip) return title; const i = title.lastIndexOf(' '); return `${title.slice(0, i + 1)}<span class="nw">${title.slice(i + 1)}${chip}</span>`; };
 const shortTitle = (s) => { const x = s.replace(/^Design (an? |the )?/, ''); return x[0].toUpperCase() + x.slice(1); };
 function nextTopic() { return TOPICS.find((t) => !S.badges[t.id]) || TOPICS[0]; }
 function topicCard(t) {
@@ -190,10 +191,10 @@ function topicCard(t) {
   return `<a class="tcard card" href="#/t/${t.id}/${resume}" style="--c:${TOPIC_COLORS[t.id]}">
     ${S.badges[t.id] ? `<span class="tbadge" title="${t.badge.name}">${t.badge.emoji}</span>` : ''}
     <div class="temoji">${t.emoji}</div>
-    <h3>${t.title} ${t.isNew ? NEW : t.steps.some((s) => s.isNew) ? '<span class="newchip soft">+ NEW STEPS</span>' : ''}</h3><p>${t.subtitle}</p>
+    <h3>${glue(t.title, t.isNew ? NEW : t.steps.some((s) => s.isNew) ? '<span class="newchip soft">+ NEW STEPS</span>' : '')}</h3><p>${t.subtitle}</p>
     <div class="row"><span class="chip c1">⏱ ${t.minutes} min</span><span class="chip c2">${t.level}</span><span class="chip c3">${t.steps.length} steps</span></div>
     <div class="prog"><i style="width:${pct}%"></i></div>
-    <div class="tfoot"><span>${seen ? `${seen}/${t.steps.length} steps seen` : 'Not started'}</span><span>${best !== undefined ? `Quiz best ${best}/${quizLen(t)}` : 'Quiz locked in'}</span></div>
+    <div class="tfoot"><span>${seen ? `${seen}/${t.steps.length} steps seen` : 'Not started'}</span><span>${best !== undefined ? `Quiz best ${best}/${quizLen(t)}` : 'Quiz not taken'}</span></div>
   </a>`;
 }
 
@@ -208,7 +209,7 @@ function shell(mode, t, title) {
         <div class="lhead">
           <div class="crumbs"><a href="#/">Lessons</a> / ${t ? `Lesson ${idx + 1} of ${TOPICS.length}` : 'Mixed practice'}${mode === 'quiz' ? ' / Quiz' : ''}</div>
           <div class="titlerow"><h1>${title}</h1>${t ? `<span class="chip c1">⏱ ${t.minutes} min</span><span class="chip c2">${t.level}</span><span class="chip c3">${mode === 'quiz' ? `${quizLen(t)} questions` : `${t.steps.length} steps`}</span>` : ''}</div>
-          <p class="sub">${t ? t.subtitle : 'Eight random questions from every lesson. Keep the streak alive.'}</p>
+          <p class="sub">${t ? t.subtitle : 'Eight random questions drawn from all lessons. Keep the streak alive.'}</p>
         </div>
         <div class="stage card">
           <div class="metrics" id="metrics"></div>
@@ -383,7 +384,7 @@ function finishQuiz() {
   }
   save();
   const pct = Math.round((score / n) * 100);
-  const msg = pct === 100 ? 'Flawless. Interviewers fear you. 🏆' : pct >= 80 ? 'Strong! You know this design.' : pct >= 50 ? 'Getting there — review the missed steps.' : 'Worth another walk through the lesson.';
+  const msg = pct === 100 ? 'Flawless. Interviewers fear you. 🏆' : pct >= 80 ? 'Strong! You know this design.' : pct >= 50 ? 'Getting there — review the missed steps.' : Q.id === 'mix' ? 'Worth revisiting the lessons behind the misses.' : 'Worth another walk through the lesson.';
   const idx = t ? TOPICS.indexOf(t) : -1;
   const nxt = t ? TOPICS[(idx + 1) % TOPICS.length] : nextTopic();
   $('#panel').innerHTML = `<div class="result fadein">
@@ -431,13 +432,14 @@ function renderMock() {
   if (M.done) return renderMockDone();
   const { t } = M;
   const pid = PHASE_ORDER[M.p], ph = PHASES[pid];
-  const stepIdx = Math.max(0, t.steps.findIndex((s) => s.phase === pid));
+  const found = t.steps.findIndex((s) => s.phase === pid);
+  const stepIdx = found >= 0 ? found : t.steps.length - 1;
   stage.setStep(stepIdx); setMetrics(null);
   const budgetEnd = phaseStart(M.p + 1);
   const over = M.elapsed > budgetEnd;
   const hints = t.steps.filter((s) => s.phase === pid).map((s) => s.title);
   $('#panel').innerHTML = `<div>
-    <div class="sphead"><span>PHASE ${M.p + 1} / 5</span><span class="tag" style="background:${ph.color}">${ph.name.toUpperCase()}</span></div>
+    <div class="sphead"><span>PHASE ${M.p + 1} / 5</span><span class="tag" style="background:${ph.color};color:#2b2420">${ph.name.toUpperCase()}</span></div>
     <div class="prompt">🎙️ “${t.title}.”</div>
     <div class="timer ${over ? 'over' : ''}"><b id="mclock">${fmt(TOTAL - M.elapsed)}</b><span>${over ? '⏰ over budget — move on' : `aim to finish this phase by ${fmt(TOTAL - budgetEnd)} left`}</span></div>
     <div class="mchecks">${ph.checklist.map((c, k) => { const key = `${pid}${k}`; return `<label class="${M.checks[key] ? 'on' : ''}"><input type="checkbox" data-key="${key}" ${M.checks[key] ? 'checked' : ''}><span class="cb">${M.checks[key] ? '✓' : ''}</span>${c}</label>`; }).join('')}</div>
@@ -447,7 +449,7 @@ function renderMock() {
       <button class="btn" id="mplay">${M.running ? '❚❚ Pause' : M.elapsed ? '▶ Resume' : '▶ Start timer'}</button>
       <button class="btn primary" id="mnext">${M.p === 4 ? 'Finish 🏁' : `Next: ${PHASES[PHASE_ORDER[M.p + 1]].short} →`}</button>
     </div>
-    <div class="keys">The scene shows the lesson’s first ${ph.short.toLowerCase()} step · <a href="#/t/${t.id}/${stepIdx + 1}">open model answer</a></div>
+    <div class="keys">${found >= 0 ? `The scene shows this lesson’s first ${ph.name} step · <a href="#/t/${t.id}/${stepIdx + 1}">open model answer</a>` : `This lesson has no separate ${ph.name} step, so the scene shows the full design · <a href="#/t/${t.id}/1">open the lesson</a>`}</div>
   </div>`;
   $('#panel').querySelectorAll('input[data-key]').forEach((c) => (c.onchange = () => { M.checks[c.dataset.key] = c.checked; sfx.tick(); renderMock(); }));
   $('#mpeek').onclick = () => { M.peek = !M.peek; renderMock(); };
