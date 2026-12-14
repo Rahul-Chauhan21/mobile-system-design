@@ -154,7 +154,26 @@ export class Stage {
     const inv = this.camera.matrixWorldInverse;
     let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
     pts.forEach((p) => { const v = p.clone().applyMatrix4(inv); minx = Math.min(minx, v.x); maxx = Math.max(maxx, v.x); miny = Math.min(miny, v.y); maxy = Math.max(maxy, v.y); });
-    miny -= 1.1; maxy += 0.5; // room for legend/controls overlay
+    const W = this.host.clientWidth, H = this.host.clientHeight, small = W < 640;
+    miny -= small ? 0.2 : 1.1; maxy += small ? 0.2 : 0.5; // room for legend/controls overlay
+    // make room for label widths so nothing is clipped at the stage edge
+    const charPx = small ? 5.9 : 7.3, labH = small ? 16 : 24;
+    const labs = ids.map((id) => {
+      const n = this.nodes[id], d = n.def;
+      const txt = d.label + (!small && d.sub ? `  ${d.sub}` : '');
+      const v = n.pos.clone().add(n.label.position).applyMatrix4(inv);
+      return { x: v.x, y: v.y, w: txt.length * charPx + (small ? 16 : 36) };
+    });
+    const aspect0 = W / H;
+    for (let it = 0; it < 3; it++) {
+      const hw0 = Math.max((maxx - minx) / 2, ((maxy - miny) / 2) * aspect0) * 1.08 + 0.4;
+      const ppw = W / (2 * hw0), pad = 10 / ppw;
+      labs.forEach((l) => {
+        const half = l.w / 2 / ppw;
+        minx = Math.min(minx, l.x - half - pad); maxx = Math.max(maxx, l.x + half + pad);
+        miny = Math.min(miny, l.y - labH / ppw - pad); maxy = Math.max(maxy, l.y + labH / ppw + pad);
+      });
+    }
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
     const upv = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
     const shift = right.multiplyScalar((minx + maxx) / 2).add(upv.multiplyScalar((miny + maxy) / 2));
@@ -163,7 +182,7 @@ export class Stage {
     this.controls.target.copy(center);
     const aspect = this.host.clientWidth / this.host.clientHeight;
     const w = (maxx - minx) / 2, h = (maxy - miny) / 2;
-    const hw = Math.max(w, h * aspect) * 1.08 + 0.4, hh = hw / aspect;
+    const hw = Math.max(w, h * aspect) * 1.02 + 0.2, hh = hw / aspect;
     Object.assign(this.camera, { left: -hw, right: hw, top: hh, bottom: -hh, zoom });
     this.camera.updateProjectionMatrix();
     this.sun.target.position.copy(center);
@@ -558,5 +577,49 @@ export class Stage {
 
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
+    this.layoutLabels();
+  }
+
+  // Nudge labels apart and keep them inside the stage. Uses the CSS `translate`
+  // property, which composes with the `transform` CSS2DRenderer writes each frame.
+  layoutLabels() {
+    const host = this.host.getBoundingClientRect();
+    const W = host.width, H = host.height, gap = 3, edge = 4;
+    const items = [];
+    Object.values(this.nodes).forEach((n, i) => { if (n.label.visible) items.push({ el: n.label.element, node: true, i }); });
+    this.flows.forEach((f, i) => { if (f.labelObj?.element.classList.contains('show')) items.push({ el: f.labelObj.element, node: false, i: 1000 + i }); });
+    this.flows.forEach((f) => { if (f.labelObj && !f.labelObj.element.classList.contains('show') && f.labelObj.element._off) { f.labelObj.element._off = f.labelObj.element._tgt = null; f.labelObj.element.style.translate = ''; } });
+    for (const it of items) {
+      const r = it.el.getBoundingClientRect(), o = it.el._off || { x: 0, y: 0 };
+      Object.assign(it, { o, x: r.left - host.left - o.x, y: r.top - host.top - o.y, w: r.width, h: r.height });
+    }
+    const placed = [];
+    // overlap area (with a gap), ignoring the last pixel so sub-pixel jitter can't flip a decision
+    const hits = (x, y, w, h) => placed.reduce((a, p) => a + Math.max(0, Math.min(x + w, p.x + p.w) + gap - Math.max(x, p.x) - 1) * Math.max(0, Math.min(y + h, p.y + p.h) + gap - Math.max(y, p.y) - 1), 0);
+    const clampX = (x, w) => Math.min(Math.max(x, edge), Math.max(edge, W - edge - w));
+    const clampY = (y, h) => Math.min(Math.max(y, edge), Math.max(edge, H - edge - h));
+    items.sort((a, b) => a.i - b.i); // fixed order, so labels never trade places between frames
+    for (const it of items) {
+      const step = it.h + gap + 2, maxK = it.node ? 2 : 3;
+      const cands = [[0, 0]];
+      for (let k = 1; k <= maxK; k++) cands.push([0, k * step], [0, -k * step], [k * it.w * 0.35, 0], [-k * it.w * 0.35, 0]);
+      // stick with last frame's choice unless it now collides; avoids flip-flopping between ties
+      const prev = it.el._tgt;
+      if (prev) cands.unshift([prev.x, prev.y]);
+      let best = null;
+      for (const [dx, dy] of cands) {
+        const x = clampX(it.x + dx, it.w), y = clampY(it.y + dy, it.h);
+        const sticky = prev && dx === prev.x && dy === prev.y ? -6 : 0;
+        const cost = hits(x, y, it.w, it.h) * 100 + Math.hypot(x - it.x, y - it.y) + sticky;
+        if (!best || cost < best.cost) best = { x, y, cost, dx, dy };
+      }
+      it.el._tgt = { x: best.dx, y: best.dy };
+      placed.push({ x: best.x, y: best.y, w: it.w, h: it.h });
+      const tx = best.x - it.x, ty = best.y - it.y;
+      const nx = it.o.x + (tx - it.o.x) * 0.35, ny = it.o.y + (ty - it.o.y) * 0.35;
+      const off = { x: Math.abs(tx - nx) < 0.5 ? tx : nx, y: Math.abs(ty - ny) < 0.5 ? ty : ny };
+      it.el._off = off;
+      it.el.style.translate = off.x || off.y ? `${off.x.toFixed(1)}px ${off.y.toFixed(1)}px` : '';
+    }
   }
 }
