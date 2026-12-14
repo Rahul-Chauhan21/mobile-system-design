@@ -87,7 +87,7 @@ function renderDrawer(curId) {
     <div class="row" style="justify-content:space-between;margin-bottom:12px"><b>Lessons</b><button class="iconbtn" id="dclose">✕</button></div>
     <div class="dlist">
       <a href="#/" class="${!curId ? 'cur' : ''}"><span>🏠</span> Home</a>
-      ${CATEGORIES.map((c) => `<div class="dcat">${c.name}</div>` + TOPICS.filter((t) => t.cat === c.id).map((t) => `<a href="#/t/${t.id}/1" class="${curId === t.id ? 'cur' : ''}"><span>${t.emoji}</span><span>${t.title.replace(/^Design (an? )?/, '')}</span><span class="dn">${isNewish(t) ? NEW : ''}${S.badges[t.id] ? t.badge.emoji : `${(S.seen[t.id] || []).length}/${t.steps.length}`}</span></a>`).join('')).join('')}
+      ${CATEGORIES.map((c) => `<div class="dcat">${c.name}</div>` + TOPICS.filter((t) => t.cat === c.id).map((t) => `<a href="#/t/${t.id}/1" class="${curId === t.id ? 'cur' : ''}"><span>${t.emoji}</span><span class="dt">${shortTitle(t.title)}</span><span class="dn">${isNewish(t) ? NEW : ''}${S.badges[t.id] ? t.badge.emoji : `${(S.seen[t.id] || []).length}/${t.steps.length}`}</span></a>`).join('')).join('')}
       <div class="dcat">Practice</div>
       <a href="#/mock" class="${curId === 'mock' ? 'cur' : ''}"><span>⏱</span> Mock interview <span class="dn">${NEW}</span></a>
       <a href="#/mix" class="${curId === 'mix' ? 'cur' : ''}"><span>🎲</span> Quick-fire mix</a>
@@ -180,6 +180,7 @@ function showHome() {
   stage.resetView();
   setMetrics(null);
 }
+const shortTitle = (s) => { const x = s.replace(/^Design (an? |the )?/, ''); return x[0].toUpperCase() + x.slice(1); };
 function nextTopic() { return TOPICS.find((t) => !S.badges[t.id]) || TOPICS[0]; }
 function topicCard(t) {
   const seen = (S.seen[t.id] || []).length;
