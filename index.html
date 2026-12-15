@@ -283,7 +283,7 @@ body.dark .temoji, body.dark .prog i { background: color-mix(in srgb, var(--c) 3
 
 @media (max-width: 1020px) {
   /* one column: read the step text right after the scene */
-  .lesson { display: flex; flex-direction: column; gap: 14px; }
+  .lesson { display: flex; flex-direction: column; align-items: stretch; gap: 14px; } /* stretch, or the stage shrinks to 0 width */
   .lmain, .side { display: contents; }
   .lhead { order: 1; } .stage { order: 2; } #panel { order: 3; } .stepper { order: 4; } #learn { order: 5; }
   .hero { grid-template-columns: 1fr; }
