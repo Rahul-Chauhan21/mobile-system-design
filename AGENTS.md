@@ -22,6 +22,10 @@ Guidance for coding agents working on this repo. See `README.md` for what the ap
 - Avoid ellipsis truncation; let text wrap instead.
 - Dark mode: text on pastel fills must be dark (`#2b2420`); check contrast of muted text on tinted boxes.
 
+## Performance
+- Never import `scene.js` (and so Three.js) statically from `app.js`. It loads after the first paint through the queued `stage` proxy; shared helpers live in `flows.js`. Lighthouse mobile is 96+ with this, about 60 without.
+- Load fonts and other third-party code without blocking paint. Check with Lighthouse (mobile) before shipping layout or loading changes.
+
 ## Verify before shipping
 - Check phone (375), tablet (768) and desktop (1280) widths: no overlapping or clipped labels, no horizontal overflow, no console errors.
 - Wait about 2 s after navigation before measuring; the scene settles first.
