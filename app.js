@@ -571,5 +571,7 @@ TOPICS.forEach((t) => t.steps.forEach((s, i) => parseFlows(s.flows).forEach((f) 
 
 applyTheme();
 route();
-// Start the 3D stage once the text has painted.
-requestAnimationFrame(() => setTimeout(loadStage, 0));
+// Start the 3D stage after the page has loaded and the browser is idle, so the
+// text always paints first. Safari has no requestIdleCallback, so fall back to a timeout.
+const startStage = () => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(loadStage, { timeout: 500 });
+if (document.readyState === 'complete') startStage(); else addEventListener('load', startStage, { once: true });
