@@ -111,10 +111,10 @@ function renderDrawer(curId) {
       <a href="#/mock" class="${curId === 'mock' ? 'cur' : ''}"><span>⏱</span> 45-min mock <span class="dn">${NEW}</span></a>
       <a href="#/mix" class="${curId === 'mix' ? 'cur' : ''}"><span>🎲</span> 8-question drill</a>
     </div>
-    <p style="font-size:12px;color:var(--muted);margin-top:18px">Progress is stored in this browser.</p>
+    <p style="font-size:12px;color:var(--muted);margin-top:18px">Your progress is saved in this browser only.</p>
     <button class="btn" id="resetp" style="font-size:12px;padding:6px 10px">Reset progress</button>`;
   $('#dclose').onclick = closeDrawer;
-  $('#resetp').onclick = () => { if (confirm('Reset all XP, badges, and progress?')) { localStorage.removeItem(KEY); location.hash = '#/'; location.reload(); } };
+  $('#resetp').onclick = () => { if (confirm('Reset all XP, badges, and progress? This can’t be undone.')) { localStorage.removeItem(KEY); location.hash = '#/'; location.reload(); } };
   $('#sheet').querySelectorAll('a').forEach((a) => a.addEventListener('click', closeDrawer));
 }
 const openDrawer = () => { renderDrawer(current.topic); $('#drawer').classList.add('open'); };
@@ -166,8 +166,8 @@ function showHome() {
     <section class="hero card fadein">
       <div class="hero-text">
         <div class="eyebrow">Interactive 3D · Mobile Interview Prep</div>
-        <h1>Design apps that <mark>scale</mark>, one hop at a time.</h1>
-        <p>${TOPICS.length} interactive lessons across app features, offline sync, SDKs, and core patterns. Watch live requests move in 3D, inspect each component, then test yourself in a quiz.</p>
+        <h1>Design apps that <mark>scale</mark>, one step at a time.</h1>
+        <p>${TOPICS.length} interactive lessons across app features, offline sync, SDKs, and core patterns. Watch requests move between components in 3D, click any component to see what it does, then test yourself with a quiz.</p>
         <div class="row">
           ${heroCta()}
           <a class="btn" href="#/mock">⏱ 45-min mock</a>
@@ -185,11 +185,11 @@ function showHome() {
     <section class="card preview fadein">
       <div class="eyebrow">Start here · interview framework & featured lessons</div>
       <div class="pgrid">
-        <a href="#/mock"><b>⏱ Interview framework</b><span>Every step is tagged Scope → API → Architecture → Deep dive → Wrap-up, plus a timed 45-minute mock mode.</span></a>
-        <a href="#/t/stocks/1"><b>📈 Stock trading app</b><span>Live ticker subscriptions, server conflation, candle charts, and safe orders.</span></a>
-        <a href="#/t/drive/1"><b>🗂️ Cloud drive app</b><span>Metadata sync, block-level uploads, instant version restores, and conflict copies.</span></a>
-        <a href="#/t/blocks/1"><b>🧱 Building blocks</b><span>Core client architecture plus a 10-question drill pulled from a 24-question deck.</span></a>
-        <a href="#/t/video/8"><b>➕ Deeper steps</b><span>Video (smart prefetch & PiP), Pagination (cache layers), and Feed (optimistic likes).</span></a>
+        <a href="#/mock"><b>⏱ Interview framework</b><span>Each step belongs to an interview phase: scope, API, architecture, deep dive, or wrap-up. Practice all five in a timed 45-minute mock interview.</span></a>
+        <a href="#/t/stocks/1"><b>📈 Stock trading app</b><span>Live prices for the stocks on screen, fewer updates from the server, candle charts, and safe orders.</span></a>
+        <a href="#/t/drive/1"><b>🗂️ Cloud drive app</b><span>Syncing the folder tree, uploading only changed blocks, instant version restores, and conflict copies.</span></a>
+        <a href="#/t/blocks/1"><b>🧱 Building blocks</b><span>Core client architecture, plus a 10-question quiz drawn from a deck of 24.</span></a>
+        <a href="#/t/video/8"><b>➕ Deeper steps</b><span>New steps in Video (prefetching and picture-in-picture), Pagination (cache layers), and Feed (instant likes).</span></a>
       </div>
     </section>
     ${CATEGORIES.map((c) => `<h2 class="sec">${c.name} <small>${c.blurb}</small></h2>
@@ -243,7 +243,7 @@ function shell(mode, t, title) {
           <div class="metrics" id="metrics"></div>
           <div class="scene-host" id="host"></div>
           <div class="legend">${['req', 'res', 'push', 'sync', 'hs', 'fail'].map((k) => `<span><i style="background:${FLOW_COLORS[k]}"></i>${FLOW_NAMES[k]}</span>`).join('')}</div>
-          <div class="hint">Drag to orbit · Scroll to zoom · Click any node</div>
+          <div class="hint">Drag to rotate · Scroll to zoom · Click a component for details</div>
           <div class="sctl">
             <button class="iconbtn" id="b-reset" title="Reset view">⤢</button>
             <button class="iconbtn" id="b-replay" title="Replay (R)">↻</button>
@@ -422,7 +422,7 @@ function finishQuiz() {
   }
   save();
   const pct = Math.round((score / n) * 100);
-  const msg = pct === 100 ? 'Flawless. Interviewers fear you. 🏆' : pct >= 80 ? 'Strong! You know this design.' : pct >= 50 ? 'Getting there — review the missed steps.' : Q.id === 'mix' ? 'Review the missed lessons below and try another round.' : 'Review the missed steps and try again.';
+  const msg = pct === 100 ? (Q.id === 'mix' ? 'Perfect score across every lesson. 🏆' : 'Perfect score. You can explain this design end to end. 🏆') : pct >= 80 ? (Q.id === 'mix' ? 'Strong result. You know most of this material.' : 'Strong result. You know most of this design.') : pct >= 50 ? 'Almost there. Review what you missed, then try again.' : Q.id === 'mix' ? 'Review the missed lessons below and try another round.' : 'Review the missed steps and try again.';
   const idx = t ? TOPICS.indexOf(t) : -1;
   const nxt = t ? TOPICS[(idx + 1) % TOPICS.length] : nextTopic();
   $('#panel').innerHTML = `<div class="result fadein">
@@ -445,7 +445,7 @@ function finishQuiz() {
         if (!r) return `<label><span class="cb">•</span><span>${q.q}</span></label>`;
         return `<a class="rv" href="#/t/${r.topic.id}/${r.step + 1}"><span class="cb">↗</span><span>${q.q}${r.cross || !t ? `<small>${r.topic.title}</small>` : ''}</span></a>`;
       }).join('')}`
-    : `<h2>Nothing to review</h2><div style="font-size:13px">Every answer correct. 🎉</div>`;
+    : `<h2>Nothing to review</h2><div style="font-size:13px">You got every answer right. 🎉</div>`;
   if (score >= Math.ceil(n * 0.8)) {
     sfx.win();
     const end = Date.now() + 900;
@@ -481,28 +481,28 @@ function renderMock() {
   const over = M.elapsed >= budgetEnd;
   const hints = t.steps.filter((s) => s.phase === pid).map((s) => s.title);
   const timerNote = over
-    ? '⏰ Over phase budget — move on'
+    ? '⏰ Over time for this phase. Move on.'
     : M.p === 4
       ? 'Wrap up before 00:00'
-      : `Finish phase by ${fmt(TOTAL - budgetEnd)} left`;
+      : `Finish this phase with ${fmt(TOTAL - budgetEnd)} left`;
   $('#panel').innerHTML = `<div>
     <div class="sphead"><span>PHASE ${M.p + 1} / 5</span><span class="tag" style="background:${ph.color};color:#2b2420">${ph.name.toUpperCase()}</span></div>
     <div class="prompt">🎙️ “${t.title}.”</div>
     <div class="timer ${over ? 'over' : ''}"><b id="mclock">${fmt(TOTAL - M.elapsed)}</b><span>${timerNote}</span></div>
     <div class="mchecks">${ph.checklist.map((c, k) => { const key = `${pid}${k}`; return `<label class="${M.checks[key] ? 'on' : ''}"><input type="checkbox" data-key="${key}" ${M.checks[key] ? 'checked' : ''}><span class="cb">${M.checks[key] ? '✓' : ''}</span>${c}</label>`; }).join('')}</div>
     <button class="btn" id="mpeek" style="width:100%;margin:6px 0 12px;font-size:12.5px">${M.peek ? '🙈 Hide' : '👀 Peek at'} this lesson’s ${ph.short.toLowerCase()} points</button>
-    ${M.peek ? `<ul class="hints">${hints.length ? hints.map((h) => `<li>${h}</li>`).join('') : '<li>No lesson steps for this phase — use the checklist.</li>'}</ul>` : ''}
+    ${M.peek ? `<ul class="hints">${hints.length ? hints.map((h) => `<li>${h}</li>`).join('') : '<li>This lesson has no steps for this phase. Use the checklist instead.</li>'}</ul>` : ''}
     <div class="nav">
       <button class="btn" id="mplay">${M.running ? '❚❚ Pause' : M.elapsed ? '▶ Resume' : '▶ Start timer'}</button>
       <button class="btn primary" id="mnext">${M.p === 4 ? 'Finish 🏁' : `Next: ${PHASES[PHASE_ORDER[M.p + 1]].short} →`}</button>
     </div>
-    <div class="keys">${found >= 0 ? `The scene shows this lesson’s first ${ph.name} step · <a href="#/t/${t.id}/${stepIdx + 1}">open model answer</a>` : `This lesson has no separate ${ph.name} step, so the scene shows the full design · <a href="#/t/${t.id}/1">open the lesson</a>`}</div>
+    <div class="keys">${found >= 0 ? `The scene shows this lesson’s first ${ph.name} step. <a href="#/t/${t.id}/${stepIdx + 1}">Open the model answer</a> to compare.` : `This lesson has no separate ${ph.name} step, so the scene shows the full design. <a href="#/t/${t.id}/1">Open the lesson</a> to compare.`}</div>
   </div>`;
   $('#panel').querySelectorAll('input[data-key]').forEach((c) => (c.onchange = () => { M.checks[c.dataset.key] = c.checked; sfx.tick(); renderMock(); }));
   $('#mpeek').onclick = () => { M.peek = !M.peek; renderMock(); };
   $('#mplay').onclick = toggleMock;
   $('#mnext').onclick = () => { if (M.p < 4) { M.p++; M.peek = false; sfx.tick(); renderMock(); } else { M.done = true; stopMock(); M.running = false; renderMock(); } };
-  $('#learn').innerHTML = `<h2>How this works</h2><div style="font-size:13px;color:var(--muted)">Walk through the design out loud as if an interviewer is listening. Check off what you cover; the 45-minute bar tracks each phase. <a href="#/mock">🎲 Different prompt</a></div>`;
+  $('#learn').innerHTML = `<h2>How this works</h2><div style="font-size:13px;color:var(--muted)">Walk through the design out loud, as if an interviewer is listening. Check off each point as you cover it. The 45-minute bar shows how long each phase should take. <a href="#/mock">🎲 Different prompt</a></div>`;
   renderTimeline();
 }
 function renderTimeline() {
@@ -532,7 +532,7 @@ function renderMockDone() {
   $('#panel').innerHTML = `<div class="result fadein">
     <div class="sphead"><span>MOCK COMPLETE</span><span class="tag t-recap">DONE</span></div>
     <div class="ring" style="--p:${Math.round((got / total) * 100)}"><div>${got}/${total}</div></div>
-    <h2 style="margin:4px 0">${got >= total * 0.8 ? 'Strong coverage. 🎤' : 'Solid run — review the gaps below.'}</h2>
+    <h2 style="margin:4px 0">${got >= total * 0.8 ? 'You covered most of the checklist. 🎤' : 'Good run. Review the points you missed.'}</h2>
     <p style="color:var(--muted);margin:4px 0 12px">Time used ${fmt(M.elapsed)} of 45:00 · +${20 + got * 2} XP</p>
     <div class="nav" style="flex-wrap:wrap">
       <a class="btn primary" href="#/t/${M.t.id}/1" style="flex-basis:100%">Compare with the model answer →</a>
