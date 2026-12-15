@@ -4,16 +4,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { KINDS } from './topics.js';
+import { FLOW_COLORS, parseFlows } from './flows.js';
 
 const S2 = Math.SQRT1_2;
 const UP = new THREE.Vector3(0, 1, 0);
 const TOWARD_VIEWER = new THREE.Vector3(S2, 0, S2);
 const V_STRETCH = 1.3; // isometric squashes depth, so spread rows a bit
 const toWorld = (u, v) => { v *= V_STRETCH; return new THREE.Vector3((u + v) * S2, 0, (v - u) * S2); };
-
-export const FLOW_COLORS = {
-  req: '#ee9a3f', res: '#6fb35c', push: '#a774d6', sync: '#3d8fdb', hs: '#2fae9c', miss: '#a39a90', fail: '#e2523f',
-};
 
 const THEMES = {
   light: { bg: '#f3ede2', grid: '#ddd2c1', ink: '#3a302a', platform: '#fcf8f0', focus: '#a5d585', edge: '#8a7d70' },
@@ -30,17 +27,6 @@ const BEAT = 1.05, TRAVEL = 0.85, STAGGER = 0.16, TAIL = 1.6;
 const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const backOut = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 
-export function parseFlows(list = []) {
-  const out = [];
-  list.forEach((beat, bi) => {
-    beat.split('|').forEach((s) => {
-      const m = s.trim().match(/^(\w+)>(\w+):(\w+)(?:\*(\d+))?(?::(.*))?$/);
-      if (!m) { console.warn('bad flow', s); return; }
-      out.push({ from: m[1], to: m[2], kind: m[3], n: +(m[4] || 1), label: (m[5] || '').trim(), beat: bi });
-    });
-  });
-  return out;
-}
 
 function roundedRect(w, h, r) {
   const s = new THREE.Shape();
@@ -121,6 +107,11 @@ export class Stage {
     this.controls.enableZoom = zoom; // off on the home hero so the wheel scrolls the page
     if (this.host === el) return;
     this.host = el;
+    // Skip rendering while the stage is scrolled out of view.
+    this.onScreen = true;
+    this.io?.disconnect();
+    this.io = new IntersectionObserver(([e]) => { this.onScreen = e.isIntersecting; });
+    this.io.observe(el);
     el.appendChild(this.renderer.domElement);
     el.appendChild(this.labels.domElement);
     this.ro?.disconnect();
@@ -513,7 +504,7 @@ export class Stage {
   frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const now = this.clock.elapsedTime;
-    if (!this.host || document.hidden) return;
+    if (!this.host || document.hidden || !this.onScreen) return;
     this.controls.update();
 
     Object.values(this.nodes).forEach((n) => {

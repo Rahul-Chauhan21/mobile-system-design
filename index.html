@@ -4,9 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mobile System Design · 3D</title>
+<meta name="description" content="Interactive 3D lessons for mobile system design interviews: watch requests move between components, then test yourself with quizzes and a timed mock interview.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📱%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+<!-- Load the font without blocking the first paint. If it isn't ready almost at once, the fallback
+     monospace font stays for this visit, so text is never redrawn late; later visits use the cached font. -->
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=optional" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=optional" rel="stylesheet"></noscript>
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="flows.js">
+<link rel="modulepreload" href="topics.js">
+<link rel="modulepreload" href="topics-more.js">
+<link rel="modulepreload" href="topics-extra.js">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -15,13 +25,13 @@
 </script>
 <style>
 :root {
-  --bg: #f3ede2; --panel: #faf6ee; --card: #fffdf8; --ink: #2b2420; --muted: #7a6e64; --soft: #e7dccb; --soft2: #efe6d8;
+  --bg: #f3ede2; --panel: #faf6ee; --card: #fffdf8; --ink: #2b2420; --muted: #6b6057; --soft: #e7dccb; --soft2: #efe6d8;
   --green: #bfe0a3; --green-d: #4e8f33; --amber: #f6d58e; --purple: #ddd0f4; --blue: #d3e3f6; --pink: #f8ccd6; --teal: #c4ebe2;
   --red: #e2523f; --shadow: 0 3px 0 var(--ink);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 body.dark {
-  --bg: #1d1b19; --panel: #24211e; --card: #2a2622; --ink: #efe6d9; --muted: #a59a8d; --soft: #3a352f; --soft2: #312c27;
+  --bg: #1d1b19; --panel: #24211e; --card: #2a2622; --ink: #efe6d9; --muted: #ada295; --soft: #3a352f; --soft2: #312c27;
   --green: #4f7a3a; --green-d: #a5d585; --amber: #7a6230; --purple: #4f4470; --blue: #34506f; --pink: #6c3a47; --teal: #2d5a52;
   --shadow: 0 3px 0 #000;
 }
@@ -107,7 +117,8 @@ header { position: sticky; top: 0; z-index: 30; display: flex; align-items: cent
 .badges { display: flex; gap: 12px; flex-wrap: wrap; }
 .bdg { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--ink); background: var(--card); box-shadow: 0 2px 0 var(--ink); }
 .bdg .be { font-size: 24px; }
-.bdg.locked { opacity: .45; border-style: dashed; box-shadow: none; filter: grayscale(1); }
+.bdg.locked { border-style: dashed; box-shadow: none; }
+.bdg.locked .be { opacity: .45; filter: grayscale(1); }
 .bdg small { display: block; color: var(--muted); font-size: 11px; }
 
 /* lesson */
@@ -120,6 +131,7 @@ header { position: sticky; top: 0; z-index: 30; display: flex; align-items: cent
 .lhead .sub { margin: 0; color: var(--muted); }
 .stage { position: relative; height: clamp(380px, 60vh, 640px); overflow: hidden; }
 .scene-host { position: absolute; inset: 0; }
+.scene-host:empty::after { content: 'Loading 3D view…'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted); }
 .scene-host canvas { display: block; touch-action: none; }
 .scene-host .labels { position: absolute; inset: 0; pointer-events: none; }
 .metrics { position: absolute; top: 12px; left: 12px; z-index: 3; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
@@ -190,7 +202,7 @@ header { position: sticky; top: 0; z-index: 30; display: flex; align-items: cent
 .nextbtn small { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 .keys { margin-top: 10px; font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .learn { padding: 14px 18px; }
-.learn h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.learn h2 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .learn label { display: flex; gap: 10px; font-size: 13px; color: var(--muted); padding: 4px 0; }
 .learn label.on, .learn a.rv { color: var(--ink); }
 .learn a.rv { display: flex; gap: 10px; font-size: 13px; padding: 4px 0; text-decoration: none; border-radius: 6px; }
