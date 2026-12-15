@@ -1,6 +1,8 @@
-import { Stage, FLOW_COLORS, parseFlows } from './scene.js';
+import { FLOW_COLORS, parseFlows } from './flows.js';
 import { TOPICS, HERO, KINDS, CATEGORIES, PHASES, PHASE_ORDER } from './topics.js';
-import confetti from 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/+esm';
+// Loaded on first use, so it never slows down the first paint.
+let confettiFn;
+const confetti = (opts) => (confettiFn ||= import('https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/+esm').then((m) => m.default)).then((f) => f(opts));
 
 const $ = (s, r = document) => r.querySelector(s);
 const PALETTE = ['#f6d58e', '#d3e3f6', '#c4ebe2', '#f8ccd6', '#bfe0a3', '#ddd0f4', '#fbd3b5'];
@@ -20,7 +22,24 @@ const S = Object.assign({ xp: 0, streak: 0, bestStreak: 0, seen: {}, best: {}, b
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 // ── stage ────────────────────────────────────────────────────────
-const stage = new Stage();
+// The 3D library is large, so the page text renders first and the stage loads
+// right after. Until it arrives, calls are queued and replayed in order.
+let realStage = null;
+const stageQueue = [];
+const stage = new Proxy({}, {
+  get(_, k) {
+    if (realStage) { const v = realStage[k]; return typeof v === 'function' ? v.bind(realStage) : v; }
+    if (k === 'paused') return false;
+    return (...args) => { stageQueue.push(() => realStage[k](...args)); };
+  },
+  set(_, k, v) { if (realStage) realStage[k] = v; else stageQueue.push(() => { realStage[k] = v; }); return true; },
+});
+function loadStage() {
+  import('./scene.js').then(({ Stage }) => {
+    realStage = new Stage();
+    stageQueue.splice(0).forEach((call) => call());
+  });
+}
 stage.onNodeClick = showNodeCard;
 let stageTopic = null;
 function useTopic(t) { if (stageTopic !== t) { stage.load(t); stageTopic = t; } }
@@ -282,7 +301,7 @@ function showLesson(t, i) {
     <div class="keys"><kbd>←</kbd><kbd>→</kbd> step · <kbd>R</kbd> replay · <kbd>Space</kbd> pause</div>
   </div>`;
   const doneLearn = Math.floor((i / (n - 1)) * t.learn.length);
-  $('#learn').innerHTML = `<h4>You’ll learn</h4>${t.learn.map((l, k) => `<label class="${k < doneLearn ? 'on' : ''}"><span class="cb">${k < doneLearn ? '✓' : ''}</span>${l}</label>`).join('')}`;
+  $('#learn').innerHTML = `<h2>You’ll learn</h2>${t.learn.map((l, k) => `<label class="${k < doneLearn ? 'on' : ''}"><span class="cb">${k < doneLearn ? '✓' : ''}</span>${l}</label>`).join('')}`;
   const pct = (i / (n - 1)) * 100;
   $('#stepper').innerHTML = `<div class="sh"><span>In this lesson</span><span>Step ${i + 1} of ${n}</span></div>
     ${phaseBar(t, st.phase)}
@@ -344,7 +363,7 @@ function renderQ() {
   </div>`;
   $('#panel').querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(+b.dataset.oi, b)));
   $('#qnext').onclick = nextQ;
-  $('#learn').innerHTML = `<h4>Score so far</h4><div style="font-size:13px">${Q.results.filter(Boolean).length} correct · ${Q.results.filter((r) => !r).length} missed · +${Q.earned} XP</div>`;
+  $('#learn').innerHTML = `<h2>Score so far</h2><div style="font-size:13px">${Q.results.filter(Boolean).length} correct · ${Q.results.filter((r) => !r).length} missed · +${Q.earned} XP</div>`;
   renderQDots();
 }
 function renderQDots() {
@@ -387,7 +406,7 @@ function answer(oi, btn) {
   }
   $('#qnext').disabled = false; $('#qnext').focus();
   renderQDots();
-  $('#learn').innerHTML = `<h4>Score so far</h4><div style="font-size:13px">${Q.results.filter(Boolean).length} correct · ${Q.results.filter((x) => !x).length} missed · +${Q.earned} XP</div>`;
+  $('#learn').innerHTML = `<h2>Score so far</h2><div style="font-size:13px">${Q.results.filter(Boolean).length} correct · ${Q.results.filter((x) => !x).length} missed · +${Q.earned} XP</div>`;
 }
 function nextQ() {
   if (Q.results[Q.i] === undefined) return;
@@ -421,12 +440,12 @@ function finishQuiz() {
   Q.i = n; renderQDots();
   const missed = Q.list.filter((_, k) => !Q.results[k]);
   $('#learn').innerHTML = missed.length
-    ? `<h4>Review these</h4>${missed.map((it) => {
+    ? `<h2>Review these</h2>${missed.map((it) => {
         const tt = qTopic(it), q = tt.quiz[it.qi], r = qRef(tt, q);
         if (!r) return `<label><span class="cb">•</span><span>${q.q}</span></label>`;
         return `<a class="rv" href="#/t/${r.topic.id}/${r.step + 1}"><span class="cb">↗</span><span>${q.q}${r.cross || !t ? `<small>${r.topic.title}</small>` : ''}</span></a>`;
       }).join('')}`
-    : `<h4>Nothing to review</h4><div style="font-size:13px">Every answer correct. 🎉</div>`;
+    : `<h2>Nothing to review</h2><div style="font-size:13px">Every answer correct. 🎉</div>`;
   if (score >= Math.ceil(n * 0.8)) {
     sfx.win();
     const end = Date.now() + 900;
@@ -483,7 +502,7 @@ function renderMock() {
   $('#mpeek').onclick = () => { M.peek = !M.peek; renderMock(); };
   $('#mplay').onclick = toggleMock;
   $('#mnext').onclick = () => { if (M.p < 4) { M.p++; M.peek = false; sfx.tick(); renderMock(); } else { M.done = true; stopMock(); M.running = false; renderMock(); } };
-  $('#learn').innerHTML = `<h4>How this works</h4><div style="font-size:13px;color:var(--muted)">Walk through the design out loud as if an interviewer is listening. Check off what you cover; the 45-minute bar tracks each phase. <a href="#/mock">🎲 Different prompt</a></div>`;
+  $('#learn').innerHTML = `<h2>How this works</h2><div style="font-size:13px;color:var(--muted)">Walk through the design out loud as if an interviewer is listening. Check off what you cover; the 45-minute bar tracks each phase. <a href="#/mock">🎲 Different prompt</a></div>`;
   renderTimeline();
 }
 function renderTimeline() {
@@ -520,7 +539,7 @@ function renderMockDone() {
       <a class="btn" href="#/mock">🎲 New prompt</a>
     </div></div>`;
   const missed = PHASE_ORDER.flatMap((p) => PHASES[p].checklist.map((c, k) => [p, c, k]).filter(([pp, , k]) => !M.checks[`${pp}${k}`]));
-  $('#learn').innerHTML = missed.length ? `<h4>Not covered</h4>${missed.map(([p, c]) => `<label><span class="cb"></span><span><b style="font-weight:700">${PHASES[p].short}:</b> ${c}</span></label>`).join('')}` : '<h4>Nothing missed</h4>';
+  $('#learn').innerHTML = missed.length ? `<h2>Not covered</h2>${missed.map(([p, c]) => `<label><span class="cb"></span><span><b style="font-weight:700">${PHASES[p].short}:</b> ${c}</span></label>`).join('')}` : '<h2>Nothing missed</h2>';
   M.p = 5; renderTimeline();
 }
 
@@ -552,3 +571,5 @@ TOPICS.forEach((t) => t.steps.forEach((s, i) => parseFlows(s.flows).forEach((f) 
 
 applyTheme();
 route();
+// Start the 3D stage once the text has painted.
+requestAnimationFrame(() => setTimeout(loadStage, 0));
