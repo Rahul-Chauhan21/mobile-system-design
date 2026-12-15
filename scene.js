@@ -117,7 +117,8 @@ export class Stage {
   }
 
   // ── mounting & sizing ───────────────────────────────────────────
-  mount(el) {
+  mount(el, { zoom = true } = {}) {
+    this.controls.enableZoom = zoom; // off on the home hero so the wheel scrolls the page
     if (this.host === el) return;
     this.host = el;
     el.appendChild(this.renderer.domElement);
@@ -203,6 +204,7 @@ export class Stage {
     this.outlineMats.forEach((m) => m.color.set(th.ink));
     Object.values(this.nodes).forEach((n) => { n.platformMat.color.set(th.platform); n.focusMat.color.set(th.focus); });
     this.edgeMat?.color.set(th.edge);
+    this.phoneMats?.forEach((m) => m.color.set(dark ? '#7a6f66' : m.userData.light)); // dark body vanishes on the dark scene
     this.edgeActiveMat?.color.set(th.ink === '#0b0a09' ? '#d8cfc4' : th.ink);
   }
 
@@ -234,7 +236,7 @@ export class Stage {
     });
     disposeTree(this.world);
     this.world.clear();
-    this.nodes = {}; this.flows = []; this.edges = null;
+    this.nodes = {}; this.flows = []; this.edges = null; this.phoneMats = [];
   }
 
   load(topic) {
@@ -292,7 +294,10 @@ export class Stage {
     if (kind === 'phone') {
       const ph = new THREE.Group();
       ph.rotation.order = 'YXZ'; ph.rotation.y = Math.PI / 4; ph.rotation.x = -0.2;
-      const frame = this.mesh(new RoundedBoxGeometry(1.0, 1.75, 0.14, 4, 0.1), this.toon(color));
+      const frameMat = this.toon(this.theme === THEMES.dark ? '#7a6f66' : color);
+      frameMat.userData.light = color;
+      (this.phoneMats ||= []).push(frameMat);
+      const frame = this.mesh(new RoundedBoxGeometry(1.0, 1.75, 0.14, 4, 0.1), frameMat);
       ph.add(frame);
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.56), new THREE.MeshBasicMaterial({ color: '#fffaf0' }));
       scr.position.z = 0.072; frame.add(scr);
